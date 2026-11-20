@@ -1,0 +1,94 @@
+/* Tag Manager — Obsidian theme-safe styles */
+.tag-manager-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px;
+  gap: 10px;
+  color: var(--text-normal);
+}
+
+.tag-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.tag-search {
+  width: 100%;
+}
+
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.slider-row input[type="range"] {
+  flex: 1;
+}
+
+.tag-filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.tag-actions button.mod-warning {
+  color: var(--text-on-accent);
+  background: var(--background-modifier-error);
+}
+
+.tag-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 2px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius-s);
+}
+
+.tag-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.tag-name {
+  flex: 1;
+  word-break: break-word;
+  color: var(--text-normal);
+}
+
+.tag-count {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.tag-empty-state {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: center;
+  padding: 16px 8px;
+}
