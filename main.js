@@ -164,6 +164,56 @@ class RenameTagModal extends Modal {
     }
 }
 
+class MergeTagsModal extends Modal {
+    constructor(app, sourceTags, callback) {
+        super(app);
+        this.sourceTags = sourceTags;
+        this.callback = callback;
+    }
+
+    onOpen() {
+        const { contentEl } = this;
+        contentEl.createEl("h2", { text: `Merge ${this.sourceTags.length} tags into...` });
+        contentEl.createEl("p", {
+            text: `Sources: ${this.sourceTags.map((t) => `#${t}`).join(", ")}`
+        });
+        const input = contentEl.createEl("input", {
+            type: "text",
+            placeholder: "Target tag name (without #)",
+            value: this.sourceTags[0] || ""
+        });
+        input.style.width = "100%";
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                this.submit(input.value);
+            }
+        });
+        const btnDiv = contentEl.createDiv({ cls: "modal-button-container" });
+        btnDiv.createEl("button", { text: "Merge", cls: "mod-cta" }).onclick = () => this.submit(input.value);
+        btnDiv.createEl("button", { text: "Cancel" }).onclick = () => this.close();
+        setTimeout(() => input.focus(), 10);
+    }
+
+    submit(rawName) {
+        const target = normalizeTagName(rawName);
+        if (!target) {
+            new Notice("Target tag cannot be empty.");
+            return;
+        }
+        if (TAG_INVALID_CHARS_REGEX.test(target)) {
+            new Notice("Invalid tag name: spaces, quotes, and '#' are not allowed.");
+            return;
+        }
+        this.callback(target);
+        this.close();
+    }
+
+    onClose() {
+        this.contentEl.empty();
+    }
+}
+
 class TagManagerView extends ItemView {
     constructor(leaf) {
         super(leaf);
@@ -173,6 +223,8 @@ class TagManagerView extends ItemView {
         this.sortMode = "alpha";
         this.searchTerm = "";
         this._refreshTimer = null;
+        this._inputDebounceTimer = null;
+        this._cachedTags = null;
     }
 
     getViewType() { return "tag-manager-view"; }
@@ -191,14 +243,27 @@ class TagManagerView extends ItemView {
             clearTimeout(this._refreshTimer);
             this._refreshTimer = null;
         }
+        if (this._inputDebounceTimer) {
+            clearTimeout(this._inputDebounceTimer);
+            this._inputDebounceTimer = null;
+        }
     }
 
     scheduleRefresh() {
+        this._cachedTags = null;
         if (this._refreshTimer) clearTimeout(this._refreshTimer);
         this._refreshTimer = setTimeout(() => {
             this._refreshTimer = null;
             this.renderTagList(this.containerEl.children[1]);
         }, 250);
+    }
+
+    scheduleFilterRender(container) {
+        if (this._inputDebounceTimer) clearTimeout(this._inputDebounceTimer);
+        this._inputDebounceTimer = setTimeout(() => {
+            this._inputDebounceTimer = null;
+            this.renderTagList(container);
+        }, 120);
     }
 
     renderSliderFilter(filters, container, maxCount) {
@@ -227,7 +292,7 @@ class TagManagerView extends ItemView {
         slider.addEventListener("input", () => {
             this.countThreshold = parseInt(slider.value, 10) || 0;
             sliderValue.setText(String(this.countThreshold));
-            this.renderTagList(container);
+            this.scheduleFilterRender(container);
         });
     }
 
@@ -248,7 +313,7 @@ class TagManagerView extends ItemView {
         });
         searchInput.addEventListener("input", (e) => {
             this.searchTerm = e.target.value.toLowerCase();
-            this.renderTagList(container);
+            this.scheduleFilterRender(container);
         });
 
         this.renderSliderFilter(filters, container, maxCount);
@@ -279,6 +344,8 @@ class TagManagerView extends ItemView {
         this.deleteBtn.addEventListener("click", () => this.deleteTagsBatch());
         this.renameBtn = actions.createEl("button", { text: "Rename Selected" });
         this.renameBtn.addEventListener("click", () => this.renameTagAcrossVault());
+        this.mergeBtn = actions.createEl("button", { text: "Merge Selected" });
+        this.mergeBtn.addEventListener("click", () => this.mergeTagsBatch());
 
         this.renderTagList(container);
         this.updateActionLabels(container);
@@ -288,16 +355,20 @@ class TagManagerView extends ItemView {
         const n = this.selectedTags.size;
         if (this.deleteBtn) this.deleteBtn.setText(`Delete Selected (${n})`);
         if (this.renameBtn) this.renameBtn.disabled = n !== 1;
+        if (this.mergeBtn) this.mergeBtn.disabled = n < 2;
     }
 
     getAllTags() {
-        const tagMap = this.app.metadataCache.getTags() || {};
-        const result = [];
-        for (const [tagPath, count] of Object.entries(tagMap)) {
-            const tag = normalizeTagName(tagPath);
-            if (tag) result.push({ tag, count });
+        if (!this._cachedTags) {
+            const tagMap = this.app.metadataCache.getTags() || {};
+            const result = [];
+            for (const [tagPath, count] of Object.entries(tagMap)) {
+                const tag = normalizeTagName(tagPath);
+                if (tag) result.push({ tag, count });
+            }
+            this._cachedTags = result;
         }
-        return sortTagList(result, this.sortMode);
+        return sortTagList(this._cachedTags, this.sortMode);
     }
 
     getFilesWithTag(tagWithoutHash) {
@@ -360,7 +431,7 @@ class TagManagerView extends ItemView {
         });
     }
 
-    async mutateTagsInFile(file, { deleteSet = null, renameFrom = null, renameTo = null }) {
+    async mutateTagsInFile(file, { deleteSet = null, renameFrom = null, renameSet = null, renameTo = null }) {
         // 1. Atomic frontmatter update via Obsidian FileManager
         await this.app.fileManager.processFrontMatter(file, (fm) => {
             for (const key of ["tags", "tag"]) {
@@ -380,7 +451,8 @@ class TagManagerView extends ItemView {
                     const clean = normalizeTagName(rawItem);
                     if (!clean) continue;
                     if (deleteSet && deleteSet.has(clean)) continue;
-                    const mapped = renameFrom && clean === renameFrom ? renameTo : clean;
+                    const shouldRename = (renameFrom && clean === renameFrom) || (renameSet && renameSet.has(clean));
+                    const mapped = shouldRename && renameTo ? renameTo : clean;
                     if (!seen.has(mapped)) {
                         seen.add(mapped);
                         next.push(mapped);
@@ -403,6 +475,12 @@ class TagManagerView extends ItemView {
                 }
                 if (renameFrom && renameTo) {
                     updated = updated.replace(TAG_WORD_BOUNDARY_REGEX(renameFrom), `$1#${renameTo}`);
+                }
+                if (renameSet && renameTo) {
+                    for (const srcTag of renameSet) {
+                        if (srcTag === renameTo) continue;
+                        updated = updated.replace(TAG_WORD_BOUNDARY_REGEX(srcTag), `$1#${renameTo}`);
+                    }
                 }
                 return updated;
             });
@@ -459,6 +537,33 @@ class TagManagerView extends ItemView {
 
     async renameTagInFile(file, oldTag, newTag) {
         await this.mutateTagsInFile(file, { renameFrom: oldTag, renameTo: newTag });
+    }
+
+    async mergeTagsBatch() {
+        if (this.selectedTags.size < 2) {
+            new Notice("Please select at least two tags to merge.");
+            return;
+        }
+        const sourceTags = Array.from(this.selectedTags);
+        new MergeTagsModal(this.app, sourceTags, async (targetTag) => {
+            const notice = new Notice(`Merging ${sourceTags.length} tags into #${targetTag}...`, 0);
+            const fileMap = new Map();
+            for (const tag of sourceTags) {
+                if (tag === targetTag) continue;
+                for (const file of this.getFilesWithTag(tag)) {
+                    if (!fileMap.has(file)) fileMap.set(file, new Set());
+                    fileMap.get(file).add(tag);
+                }
+            }
+            for (const [file, renameSet] of fileMap.entries()) {
+                await this.mutateTagsInFile(file, { renameSet, renameTo: targetTag });
+            }
+            this.selectedTags.clear();
+            this.scheduleRefresh();
+            this.updateActionLabels();
+            notice.setMessage(`Merged ${sourceTags.length} tags into #${targetTag} across ${fileMap.size} note(s).`);
+            setTimeout(() => notice.hide(), 4000);
+        }).open();
     }
 }
 
