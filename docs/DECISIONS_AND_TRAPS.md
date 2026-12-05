@@ -1,16 +1,14 @@
-# Architectural Decisions, Pivots & Landmines (`DECISIONS_AND_TRAPS.md`)
-> **1-Line Summary:** Architectural decisions and tag mutation landmines for Tag Manager.
+# Architectural Decisions, Waivers & Landmines (`DECISIONS_AND_TRAPS.md`)
+Architectural decisions and tag mutation landmines for `Tag Manager`. *(1-line trap pointers live in root `AGENTS.md`; implementation anchors live in `docs/ARCHITECTURE.md`.)*
 
-## 1. Architectural Decisions & Pivot History
+## 1. Architectural Decisions
 
-### [DECISION: Single-File-CommonJS-Zero-Build] | Aliases: no build pipeline, lightweight plugin
-> **1-Line Summary:** Maintained as a clean standalone JavaScript plugin without build complexity.
-* **Decision Maker:** `[DECIDED BY: HUMAN]`
+### Single-File CommonJS Zero-Build Plugin
+* **Decision Maker:** Human
+* **Chosen:** Maintain `main.js` + `styles.css` as a standalone zero-build CommonJS Obsidian plugin without bundler complexity.
 
-## 2. Do-Not-Touch Engineering Landmines (Traps)
+## 2. Engineering Traps
 
-### [TRAP: Partial-Tag-Substring-Replacement] | Aliases: tag prefix corruption, nested tag collision
-> **1-Line Summary:** Renaming `#tag` must never accidentally corrupt `#tag-extra` or `#tag/subtag`.
-* **Strict Rule:** **NEVER** perform string replacement on tags without word-boundary or slash-boundary assertions.
-* **Protected Code Anchors (Grep Targets):**
-  * `main.js` -> `TAG_WORD_BOUNDARY_REGEX`
+### Partial Tag Substring Replacement & Code Blocks
+* **Strict Rule:** Never perform plain substring replacement on tags; renaming `#tag` must never corrupt `#tag-extra` or `#tag/subtag` or mutate tags inside fenced/inline code blocks. Always use `TAG_WORD_BOUNDARY_REGEX` inside `transformInlineBody`.
+* **Code Anchors:** `main.js :: TAG_WORD_BOUNDARY_REGEX`, `main.js :: transformInlineBody`, `main.js :: mutateTagsInFile`

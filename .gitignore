@@ -1,3 +1,5 @@
 .hotreload
 node_modules/
 .DS_Store
+.ci-logs/
+.ci-report/

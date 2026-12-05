@@ -1,23 +1,22 @@
 # System Architecture (`ARCHITECTURE.md`)
-> **1-Line Summary:** Lightweight single-file Obsidian plugin executing atomic vault-wide tag refactoring.
+Lightweight single-file Obsidian plugin executing atomic vault-wide tag refactoring across YAML frontmatter and Markdown bodies. *(Verification commands live in root `AGENTS.md`.)*
 
-## 1. High-Level Visual System Map
+## 1. High-Level System Map
 
 ```mermaid
 flowchart TB
-    %% Color Definitions (Obsidian & GitHub compatible)
     classDef startNode fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff
     classDef processNode fill:#0f766e,stroke:#115e59,color:#ffffff
     classDef outputNode fill:#15803d,stroke:#14532d,color:#ffffff
 
-    Trigger([User triggers Tag Manager]):::startNode --> Scanner[Vault Tag Scanner & Frequency Indexer]:::processNode
-    Scanner --> Modal[Interactive Tag Manager Modal]:::processNode
-    Modal -->|User applies filter / action| Refactor[Vault Refactoring Engine]:::processNode
-    Refactor -->|updates tags in note body & frontmatter| VaultNotes[(Vault Markdown Notes)]:::outputNode
+    Trigger([User opens Tag Manager]):::startNode --> Scanner[Vault Tag Scanner & Frequency Indexer]:::processNode
+    Scanner --> Modal[TagManagerView & Modals]:::processNode
+    Modal -->|User applies filter / action| Refactor["mutateTagsInFile (Frontmatter + transformInlineBody)"]:::processNode
+    Refactor -->|updates tags safely| VaultNotes[(Vault Markdown Notes)]:::outputNode
 
     subgraph Legend["Legend (Color Guide)"]
-        L1([Blue = Command Trigger]):::startNode
-        L2[Teal = Modal & Refactor Controller]:::processNode
+        L1([Blue = Command / View Trigger]):::startNode
+        L2[Teal = View, Modals & Refactor Engine]:::processNode
         L3[(Green = Vault Markdown Files)]:::outputNode
     end
 ```
@@ -26,16 +25,19 @@ flowchart TB
 
 | Layer | Tool / Library | Plain-English Reason Why |
 | --- | --- | --- |
-| Host / UI | Obsidian Plugin Modal API | Pure native modal without heavy external bundle overhead. |
-| Logic | Pure CommonJS | Direct zero-build plugin deliverable. |
+| Host / UI | Obsidian `ItemView` & `Modal` API + `styles.css` | Native sidebar/tab workstation without external bundle overhead. |
+| Logic | Pure CommonJS (`main.js`) | Direct zero-build plugin deliverable. |
 
-## 3. Core Subsystems & Engineering Tricks
+## 3. Core Subsystems
 
-### [SUBSYSTEM: Vault-Tag-Indexer-And-Mutator] | Aliases: tag scanner, note rewriter
-> **1-Line Summary:** Scans vault metadata cache and modifies matched files safely using atomic app vault methods.
-* **Code Anchors (Grep Targets):**
-  * `main.js` -> `renameTagInFile`
+### Vault Tag Indexer & Mutator
+* **Overview:** Scans vault metadata cache (`getAllTags`, `getFilesWithTag`) and modifies matched files safely using `app.fileManager.processFrontMatter` plus fenced/inline-code-aware `transformInlineBody`.
+* **Code Anchors:**
+  * `main.js :: TagManagerView`
+  * `main.js :: getAllTags`
+  * `main.js :: getFilesWithTag`
+  * `main.js :: mutateTagsInFile`
+  * `main.js :: transformInlineBody`
 
-## 4. Recipes: How to Add New Things Safely
-* **To add a new tag sorting filter:**
-  1. Add comparator in `main.js` -> `sortTagList`.
+## 4. Extension Recipes
+* **To add a new tag sorting filter:** Add a comparator mode in `main.js :: sortTagList`.

@@ -1,10 +1,10 @@
 # Visual Feature & Change Log (`VISUAL_LOG.md`)
-> **1-Line Summary:** Flowchart for Tag Manager vault refactoring.
+Flowchart for Tag Manager vault refactoring.
 
 ## Feature & Change Flowcharts
 
-### [VISUAL: Tag-Refactoring-Flow] | Aliases: bulk tag rename workflow
-> **1-Line Summary:** Workflow from tag selection to vault-wide atomic update.
+### Tag Refactoring Flow
+Workflow from tag selection to vault-wide atomic update.
 
 ```mermaid
 flowchart TD
